@@ -19,7 +19,9 @@
       },
       "quantity": 2,
       "is_spare": true,
-      "is_alternate": false
+      "is_alternate": false,
+      "element_id": "300501",
+      "element_img_url": "https://cdn.rebrickable.com/media/parts/elements/300501.jpg"
     }
   ]
 }

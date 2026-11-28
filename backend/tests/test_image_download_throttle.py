@@ -1,11 +1,43 @@
-"""CDN image download throttling (Phase 4)."""
+"""CDN image download throttling (Phase 4) and request headers (Phase 19)."""
 
 from __future__ import annotations
 
 import httpx
 import pytest
 
-from app.services.image_download import HttpxImageDownloader
+from app.services.image_download import (
+    DEFAULT_IMAGE_HEADERS,
+    HttpxImageDownloader,
+)
+
+
+def test_image_downloader_sends_browser_like_headers() -> None:
+    seen: list[httpx.Headers] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers)
+        return httpx.Response(
+            200,
+            headers={"content-type": "image/jpeg"},
+            content=b"jpeg-bytes",
+        )
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    downloader = HttpxImageDownloader(http_client=http, min_interval_seconds=0)
+    try:
+        downloader.download("https://cdn.rebrickable.com/media/sets/6024-1.jpg")
+    finally:
+        downloader.close()
+
+    assert len(seen) == 1
+    assert seen[0]["User-Agent"] == DEFAULT_IMAGE_HEADERS["User-Agent"]
+    assert seen[0]["Referer"] == DEFAULT_IMAGE_HEADERS["Referer"]
+
+
+def test_image_downloader_owned_client_includes_default_headers() -> None:
+    with HttpxImageDownloader.from_settings() as downloader:
+        for key, value in DEFAULT_IMAGE_HEADERS.items():
+            assert downloader._http.headers.get(key) == value
 
 
 def test_image_downloader_reuses_client_and_throttles(monkeypatch) -> None:

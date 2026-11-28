@@ -193,14 +193,17 @@ export function ImportPage() {
         <p>
           Upload a plain text file with comma-separated LEGO set numbers (no
           header). Each new set number creates a <strong>new physical copy</strong>{" "}
-          in your collection and loads set metadata and parts from Rebrickable when
-          the API key is configured. Set numbers that already exist in your
-          collection are skipped. Set, minifigure, and part images are downloaded
-          from Rebrickable when available. Recommended{" "}
-          <strong>age</strong> is often missing from Rebrickable — use the local
-          metadata update below or set it on the set detail page. To add another
-          copy of a set you already own, use <strong>Make a copy</strong> on the
-          collection list.
+          in your collection and loads set metadata, parts, and Element IDs from
+          Rebrickable when the API key is configured. Set numbers that already exist
+          in your collection are skipped. Set, minifigure, and part images are
+          downloaded when available (Element IDs from the API, optionally enriched
+          by local <code>elements.csv</code>). If images failed or were skipped, use{" "}
+          <strong>Sync entire collection</strong> below with set images enabled and
+          part mode <strong>all</strong> to backfill. The Add set wizard does not
+          download images. Recommended <strong>age</strong> is often missing from
+          Rebrickable — use the local metadata update below or set it on the set
+          detail page. To add another copy of a set you already own, use{" "}
+          <strong>Make a copy</strong> on the collection list.
         </p>
         <form onSubmit={(e) => void onCsvSubmit(e)}>
           <input ref={fileRef} type="file" accept=".csv,.txt,text/plain" />

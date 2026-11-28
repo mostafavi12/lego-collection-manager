@@ -29,6 +29,15 @@ def test_map_set_part_result() -> None:
     assert line.quantity == 4
     assert line.is_spare is False
     assert line.inventory_id == 1001
+    assert line.element_id == "302400"
+
+
+def test_map_set_part_result_missing_element_id() -> None:
+    item = load_fixture("parts_page1.json")["results"][0]
+    without = {**item}
+    without.pop("element_id", None)
+    line = map_set_part_result(without)
+    assert line.element_id is None
 
 
 def test_map_set_minifig_result() -> None:
@@ -45,6 +54,7 @@ def test_map_minifig_part_result() -> None:
     assert line.part.part_num == "973c27h01pr0126"
     assert line.image_url == "https://cdn.rebrickable.com/media/parts/elements/973.jpg"
     assert line.quantity == 1
+    assert line.element_id == "973c27"
 
 
 def test_map_theme_and_color() -> None:

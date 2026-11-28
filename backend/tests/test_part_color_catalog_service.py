@@ -166,6 +166,63 @@ def test_enrich_element_ids_for_part_color_persists_from_csv(
     assert element_ids_for_part_color(db_session, part.id, color.id) == ["4211206"]
 
 
+def test_enrich_element_ids_for_part_color_uses_api_id_without_csv(
+    db_session, tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "elements.csv"
+    path.write_text("element_id,part_num,color_id,design_id\n", encoding="utf-8")
+    monkeypatch.setenv("ELEMENTS_CSV_PATH", str(path))
+    clear_element_catalog_cache()
+
+    color = add_color(db_session, external_id=0, name="Black")
+    part = add_part(db_session, part_num="3024")
+
+    enrich_element_ids_for_part_color(
+        db_session,
+        part.id,
+        color.id,
+        part_num=part.part_num,
+        color_external_id=color.external_id,
+        api_element_id="302400",
+    )
+    db_session.commit()
+    clear_element_catalog_cache()
+
+    assert element_ids_for_part_color(db_session, part.id, color.id) == ["302400"]
+
+
+def test_enrich_element_ids_for_part_color_merges_api_and_csv(
+    db_session, tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "elements.csv"
+    path.write_text(
+        "element_id,part_num,color_id,design_id\n"
+        "6252045,3024,0,3024\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ELEMENTS_CSV_PATH", str(path))
+    clear_element_catalog_cache()
+
+    color = add_color(db_session, external_id=0, name="Black")
+    part = add_part(db_session, part_num="3024")
+
+    enrich_element_ids_for_part_color(
+        db_session,
+        part.id,
+        color.id,
+        part_num=part.part_num,
+        color_external_id=color.external_id,
+        api_element_id="302400",
+    )
+    db_session.commit()
+    clear_element_catalog_cache()
+
+    assert element_ids_for_part_color(db_session, part.id, color.id) == [
+        "302400",
+        "6252045",
+    ]
+
+
 def test_backfill_part_color_element_ids_from_csv_enriches_inventory(
     db_session, tmp_path, monkeypatch
 ) -> None:

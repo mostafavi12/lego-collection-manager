@@ -46,6 +46,7 @@ class SetPartLineDTO:
     is_alternate: bool
     image_url: str | None
     inventory_id: int | None
+    element_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -63,3 +64,4 @@ class MinifigPartLineDTO:
     quantity: int
     is_spare: bool
     image_url: str | None
+    element_id: str | None = None

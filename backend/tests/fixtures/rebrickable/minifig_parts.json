@@ -16,7 +16,9 @@
         "is_trans": false
       },
       "quantity": 1,
-      "is_spare": false
+      "is_spare": false,
+      "element_id": "973c27",
+      "element_img_url": "https://cdn.rebrickable.com/media/parts/elements/973.jpg"
     }
   ]
 }

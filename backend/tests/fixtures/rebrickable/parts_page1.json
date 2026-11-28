@@ -23,6 +23,7 @@
       "quantity": 4,
       "is_spare": false,
       "is_alternate": false,
+      "element_id": "302400",
       "element_img_url": "https://cdn.rebrickable.com/media/parts/elements/302400.jpg"
     }
   ]

@@ -33,6 +33,7 @@ from app.rebrickable.dto import (
 from app.rebrickable.exceptions import RebrickableAPIError
 from app.services.element_catalog import clear_element_catalog_cache
 from app.services.image_download import DownloadedImage
+from app.services.part_color_catalog_service import element_ids_for_part_color
 from app.services.theme_catalog import clear_theme_catalog_cache
 from tests.factories import (
     add_catalog_set,
@@ -111,6 +112,7 @@ def _sample_part_line(
     *,
     is_spare: bool = False,
     image_url: str | None = None,
+    element_id: str | None = None,
 ) -> SetPartLineDTO:
     return SetPartLineDTO(
         part=PartDTO(part_num=part_num, name="Plate", image_url=image_url, aliases=()),
@@ -120,6 +122,7 @@ def _sample_part_line(
         is_alternate=False,
         image_url=image_url,
         inventory_id=100,
+        element_id=element_id,
     )
 
 
@@ -555,3 +558,76 @@ def test_sync_downloads_all_part_images(db_session, fake_client, elements_csv) -
     ).all()
     assert len(element_rows) == 3
     assert all(row.image_blob == b"image-bytes" for row in element_rows)
+
+
+def test_sync_persists_api_element_id_without_csv(
+    db_session, fake_client, tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "elements.csv"
+    path.write_text("element_id,part_num,color_id,design_id\n", encoding="utf-8")
+    monkeypatch.setenv("ELEMENTS_CSV_PATH", str(path))
+    clear_element_catalog_cache()
+
+    catalog = add_catalog_set(db_session)
+    add_owned_set(db_session, catalog)
+    fake_client.set_parts["6024-1"] = [
+        _sample_part_line(
+            "3024",
+            image_url="https://cdn.example/3024.png",
+            element_id="302400",
+        )
+    ]
+    fake_client.minifig_parts = {"cop01": []}
+    db_session.commit()
+
+    sync_catalog_for_set_nums(db_session, fake_client, ["6024-1"])
+    db_session.commit()
+
+    line = db_session.scalar(
+        select(SetPartInventoryLine)
+        .join(Part, SetPartInventoryLine.part_id == Part.id)
+        .where(Part.part_num == "3024")
+    )
+    assert line is not None
+    assert element_ids_for_part_color(db_session, line.part_id, line.color_id) == [
+        "302400"
+    ]
+
+
+def test_sync_falls_back_to_part_blob_without_element_ids(
+    db_session, fake_client, tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "elements.csv"
+    path.write_text("element_id,part_num,color_id,design_id\n", encoding="utf-8")
+    monkeypatch.setenv("ELEMENTS_CSV_PATH", str(path))
+    clear_element_catalog_cache()
+
+    catalog = add_catalog_set(db_session)
+    add_owned_set(db_session, catalog)
+    fake_client.set_parts["6024-1"] = [
+        _sample_part_line("3024", image_url="https://cdn.example/3024.png")
+    ]
+    fake_client.minifig_parts = {"cop01": []}
+    db_session.commit()
+    downloader = FakeImageDownloader()
+
+    result = sync_catalog_for_set_nums(
+        db_session,
+        fake_client,
+        ["6024-1"],
+        download_all_part_images=True,
+        image_downloader=downloader,
+    )
+    db_session.commit()
+
+    assert result.part_images_downloaded == 1
+    assert downloader.urls == ["https://cdn.example/3024.png"]
+    part = db_session.scalar(select(Part).where(Part.part_num == "3024"))
+    assert part is not None
+    assert part.image_blob == b"image-bytes"
+    line = db_session.scalar(
+        select(SetPartInventoryLine).where(SetPartInventoryLine.part_id == part.id)
+    )
+    assert line is not None
+    assert element_ids_for_part_color(db_session, line.part_id, line.color_id) == []
+    assert db_session.scalar(select(ElementImage)) is None

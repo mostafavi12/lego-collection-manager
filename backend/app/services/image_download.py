@@ -39,6 +39,17 @@ from app.services.image_blob import (
 
 logger = logging.getLogger(__name__)
 
+# Browser-like defaults reduce intermittent CDN/WAF 403 responses.
+DEFAULT_IMAGE_USER_AGENT = (
+    "Mozilla/5.0 (compatible; LEGOCollectionManager/1.0; "
+    "+https://github.com/lego-collection-manager)"
+)
+DEFAULT_IMAGE_REFERER = "https://rebrickable.com/"
+DEFAULT_IMAGE_HEADERS = {
+    "User-Agent": DEFAULT_IMAGE_USER_AGENT,
+    "Referer": DEFAULT_IMAGE_REFERER,
+}
+
 
 class ImageDownloadError(Exception):
     """Raised when a remote image could not be fetched or stored."""
@@ -63,14 +74,19 @@ class HttpxImageDownloader:
         timeout_seconds: float = 20.0,
         min_interval_seconds: float = 0.3,
         http_client: httpx.Client | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         self.timeout_seconds = timeout_seconds
         self._min_interval_seconds = max(0.0, min_interval_seconds)
         self._owns_client = http_client is None
+        self._request_headers = dict(headers) if headers is not None else dict(
+            DEFAULT_IMAGE_HEADERS
+        )
         if http_client is None:
             self._http = httpx.Client(
                 timeout=timeout_seconds,
                 follow_redirects=True,
+                headers=self._request_headers,
             )
         else:
             self._http = http_client
@@ -109,7 +125,11 @@ class HttpxImageDownloader:
             raise ImageDownloadError("Image URL must be HTTP(S)")
         self._throttle()
         try:
-            response = self._http.get(url, timeout=self.timeout_seconds)
+            response = self._http.get(
+                url,
+                timeout=self.timeout_seconds,
+                headers=self._request_headers,
+            )
             response.raise_for_status()
         except httpx.HTTPError as exc:
             raise ImageDownloadError(str(exc)) from exc

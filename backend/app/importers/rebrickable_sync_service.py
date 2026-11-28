@@ -48,6 +48,7 @@ from app.services.image_download import (
     download_catalog_minifig_image,
     download_catalog_set_image,
     download_element_image,
+    download_part_image,
     image_downloader_for_sync,
 )
 from app.services.catalog_gaps_service import (
@@ -681,32 +682,72 @@ def _download_line_element_image(
     downloader: ImageDownloader,
     result: RebrickableSyncResult,
 ) -> None:
-    element_ids = element_ids_for_part_color(session, line.part_id, line.color_id)
-    if not line.image_url or not element_ids:
+    if not line.image_url:
         return
-    primary_element_id = element_ids[0]
+    element_ids = element_ids_for_part_color(session, line.part_id, line.color_id)
+    if element_ids:
+        primary_element_id = element_ids[0]
+        try:
+            if download_element_image(
+                session,
+                primary_element_id,
+                line.image_url,
+                downloader,
+                replace_existing=True,
+            ):
+                result.part_images_downloaded += 1
+        except ImageDownloadError as exc:
+            record_import_failure(
+                operation="image_download",
+                message=str(exc),
+                error_type=type(exc).__name__,
+                extra={
+                    "target": f"element:{primary_element_id}",
+                    "url": line.image_url,
+                },
+            )
+            result.image_downloads_failed.append(
+                ImageSyncFailure(
+                    target=f"element:{primary_element_id}",
+                    url=line.image_url,
+                    message=str(exc),
+                )
+            )
+        return
+
+    part = session.get(Part, line.part_id)
+    if part is None:
+        return
+    # Ensure the part has a CDN URL for the shared downloader path.
+    if not part.image_url:
+        part.image_url = line.image_url
+        session.flush()
     try:
-        if download_element_image(
+        if download_part_image(
             session,
-            primary_element_id,
-            line.image_url,
+            part,
             downloader,
             replace_existing=True,
         ):
             result.part_images_downloaded += 1
+            logger.info(
+                "part_image_fallback part_id=%s url=%s",
+                part.id,
+                line.image_url,
+            )
     except ImageDownloadError as exc:
         record_import_failure(
             operation="image_download",
             message=str(exc),
             error_type=type(exc).__name__,
             extra={
-                "target": f"element:{primary_element_id}",
+                "target": f"part:{part.id}",
                 "url": line.image_url,
             },
         )
         result.image_downloads_failed.append(
             ImageSyncFailure(
-                target=f"element:{primary_element_id}",
+                target=f"part:{part.id}",
                 url=line.image_url,
                 message=str(exc),
             )

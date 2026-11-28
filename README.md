@@ -1,6 +1,6 @@
 # LEGO Collection Manager
 
-Local-first LEGO collection manager (MVP in progress). This repository contains a **FastAPI** backend, a **React + Vite** frontend, and product documentation under `docs/`.
+Local-first LEGO collection manager. MVP and post-MVP through Settings/app modes (Phases **1–18**) are complete; next focus is **Phase 19** (Element ID + image download reliability). This repository contains a **FastAPI** backend, a **React + Vite** frontend, and product documentation under `docs/`.
 
 ## Prerequisites
 
@@ -36,7 +36,7 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 - **Health check:** [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health) returns `{"status":"ok"}`.
 - **API docs:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) (OpenAPI).
 
-**Backend APIs** (CSV import, Rebrickable sync, set copies (`/owned-sets`), search, missing parts, reports (`/reports/*`), local images including **`GET /api/elements/{element_id}/image`**) and the **React MVP UI** (sets list, set detail, search, import, reports, Settings) are implemented. LEGO **Element IDs** are stored once per colored part (part alias class + color) in **`part_color_keys`** / **`part_color_element_ids`**, so the same part + color shows the same Element IDs in every set.
+**Backend APIs** (CSV import, Rebrickable sync, set copies (`/owned-sets`), search, missing parts, reports (`/reports/*`), local images including **`GET /api/elements/{element_id}/image`**) and the **React MVP UI** (sets list, set detail, search, import, reports, Settings) are implemented. LEGO **Element IDs** come from Rebrickable inventory `element_id` (merged with optional `data/elements.csv`) and are stored once per colored part (alias class + color) in **`part_color_keys`** / **`part_color_element_ids`**. If CDN image downloads fail or were skipped, re-run **Sync** with set images enabled and part mode **all** to backfill.
 
 **App modes:** View (default), Investigate, and Edit are selected on **`/settings`** and persisted in browser `localStorage` (`lcm.appMode`). View/Investigate gate mutations in the UI; Edit enables full editing.
 
@@ -49,7 +49,7 @@ Configuration is read from the environment (see [`backend/.env.example`](backend
 | `LOG_LEVEL` | `WARNING` | Importer and application log verbosity |
 | `LOG_FILE_PATH` | `./data/server.log` | Local rotating server log file; `*.log` files are ignored by git |
 | `IMPORT_FAILURE_LOG_PATH` | `./data/import_failures.log` | Dedicated JSON-lines text file for failed imports/syncs/image downloads |
-| `ELEMENTS_CSV_PATH` | `../data/elements.csv` | Optional Rebrickable Element ID mapping used during import/sync enrichment |
+| `ELEMENTS_CSV_PATH` | `../data/elements.csv` | Optional Element ID CSV merged with API `element_id` during import/sync |
 | `THEMES_CSV_PATH` | `../data/themes.csv` | Optional Rebrickable theme mapping used to display parent themes during import/sync |
 | `AGE_CSV_PATH` | `../data/age.csv` | Optional local age mapping used by the Import page metadata update |
 | `SETS_CSV_PATH` | `../data/sets.csv` | Optional Rebrickable set catalog CSV used by the Import page metadata update |
