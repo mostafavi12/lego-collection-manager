@@ -2,6 +2,8 @@
 
 Ordered phases from an empty repo to a shippable MVP, aligned with the [project rules](../.cursor/rules/project-rules.mdc) and the documents in this folder.
 
+**Status:** Phases **1–18** are delivered (MVP + post-MVP through Settings/app modes). Next work is **Phase 19** (Rebrickable Element ID + image download reliability) and remaining sync polish listed under Phase 14.
+
 ## Phase 1 — Tooling and skeleton
 
 **Deliverables**
@@ -200,7 +202,7 @@ Implement **one phase at a time**; update [database-schema.md](./database-schema
 - Replacing a part image updates display for that part in **all** sets in the UI.
 - Disk upload directory is not required for normal operation.
 
-## Phase 11A — Inventory part modal (add / edit / delete)
+## Phase 11A — Inventory part modal (add / edit / delete) — **complete**
 
 **Goal:** Unified **PartLineModal** for set-parts inventory: add with optional image, click row to edit or delete, show Element IDs read-only in the table.
 
@@ -219,7 +221,7 @@ Implement **one phase at a time**; update [database-schema.md](./database-schema
 - Table shows Element IDs (from canonical **`part_color_*`** tables — shared across all sets for the same alias class + color); aliases are edited in the part modal.
 - No live Rebrickable in tests.
 
-## Phase 11B — Part alias editing in modal
+## Phase 11B — Part alias editing in modal — **complete**
 
 **Goal:** Edit part aliases in the same **PartLineModal** using symmetric equivalence classes (PRD §11.5).
 
@@ -236,7 +238,7 @@ Implement **one phase at a time**; update [database-schema.md](./database-schema
 - Undirected alias group stays consistent after edits.
 - Search finds parts by any alias in the class.
 
-## Phase 12 — CSV import with full Rebrickable fetch (with images)
+## Phase 12 — CSV import with full Rebrickable fetch (with images) — **complete**
 
 **Goal:** CSV import creates **physical copies (`owned_sets`)** **and** loads full catalog + inventory from Rebrickable per token, **including** set, minifigure, and part image BLOB downloads.
 
@@ -283,22 +285,39 @@ Implement **one phase at a time**; update [database-schema.md](./database-schema
 
 ---
 
-## Phase 14 — Sync UX and polish
+## Phase 14 — Sync UX and polish — **complete** (remaining polish below)
 
 ### Shipped
 
 - **Import** page exposes **Sync entire collection** (empty body syncs everything in the DB).
 - **Set detail** exposes collapsed-by-default **Sync from Rebrickable** for the current set copy (`{ "owned_set_ids": [currentCopyId] }`).
 - Both sync surfaces expose **download set images** and **part image download mode** controls. Set image download defaults **off** (opt-in). Part image download defaults to **none** with options for **missing** and **all**, and both modes include minifig BOM parts.
+- Background jobs with progress, cancel, and `failedSets.csv` download link; collection sync defaults **set images off** ([api-design.md](./api-design.md)).
 
-### Deferred backlog
+### Remaining polish
 
 - UX to pick an arbitrary **subset** of set copies from list views.
-- ~~**Frontend** progress/cancel polling for `POST /imports/jobs`~~ — **shipped**: Import page and set-detail sync use background jobs with progress, cancel, and `failedSets.csv` download link; collection sync defaults **set images off** ([api-design.md](./api-design.md)).
 - **Conflict / refresh policies** when Rebrickable data differs from manual edits (document and enforce UX).
 - Additional image polish, such as retry controls for failed CDN → BLOB downloads.
 
 See [api-design.md](./api-design.md) for sync contract. Phase **12** (CSV fetch) reduces need for wizard-only Rebrickable prefill for common flows.
+
+## Phase 19 — Element IDs from API + image download reliability — **complete**
+
+**Goal:** Persist Rebrickable inventory `element_id` on import/sync (not CSV-only), fall back to part BLOBs when Element IDs are missing, and harden CDN downloads against intermittent 403s.
+
+**Deliverables**
+
+- Map `element_id` from set-part / minifig-part API JSON into DTOs; merge into `part_color_element_ids` alongside `elements.csv` enrichment.
+- Part-image download: if a line has a CDN URL but no Element IDs, download into the **part** BLOB instead of silently skipping.
+- `HttpxImageDownloader` sends browser-like `User-Agent` and `Referer: https://rebrickable.com/`.
+- Docs: Element IDs are **API primary + CSV enrichment**; Import/README note how to re-sync to backfill images.
+
+**Exit criteria**
+
+- Import/sync stores Element IDs when the API returns them even without `elements.csv`.
+- Part thumbnails appear via part BLOB when Element IDs are absent.
+- CDN download client includes the hardened headers; failures still appear in `image_downloads_failed`.
 
 ## Phase 15 — Reporting summary — **complete**
 
@@ -394,7 +413,7 @@ flowchart LR
     phase6 --> phase7
     phase7 --> phase8
   end
-  subgraph post ["Post-MVP Phases 9-18"]
+  subgraph post ["Post-MVP Phases 9-19"]
     phase9[Phase9_InstanceInventory]
     phase10[Phase10_ImagesInDB]
     phase11A[Phase11A_PartModal]
@@ -406,6 +425,7 @@ flowchart LR
     phase16[Phase16_IncompleteSetsReport]
     phase17[Phase17_MissingPartsReport]
     phase18[Phase18_SettingsAppModes]
+    phase19[Phase19_ElementIdImages]
     phase9 --> phase10
     phase10 --> phase11A
     phase11A --> phase11B
@@ -416,12 +436,13 @@ flowchart LR
     phase15 --> phase16
     phase16 --> phase17
     phase17 --> phase18
+    phase18 --> phase19
   end
   phase8 --> phase9
   phase4a --> phase12
 ```
 
-**Note:** Phase 12 (CSV fetch) depends on Phase 4A (client) and Phase 9 (`owned_set_inventory_lines`). Phases 11A–11B depend on Phase 10 (part image BLOBs). Phase 10 can proceed after Phase 9 so missing/part uploads target BLOB columns. Phase **13** (**add-rebrickable-draft**) shares the Phase 4A client with Phase **12**; CSV remains best for importing many sets in one shot with full BOM; the wizard prefills metadata + **set-part** inventory only (**minifigs** via CSV/sync).
+**Note:** Phase 12 (CSV fetch) depends on Phase 4A (client) and Phase 9 (`owned_set_inventory_lines`). Phases 11A–11B depend on Phase 10 (part image BLOBs). Phase 10 can proceed after Phase 9 so missing/part uploads target BLOB columns. Phase **13** (**add-rebrickable-draft**) shares the Phase 4A client with Phase **12**; CSV remains best for importing many sets in one shot with full BOM; the wizard prefills metadata + **set-part** inventory only (**minifigs** via CSV/sync). Phase **19** hardens Element ID persistence and CDN image downloads after Phase 18.
 
 ## Related documents
 

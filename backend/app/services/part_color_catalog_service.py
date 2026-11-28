@@ -191,9 +191,21 @@ def enrich_element_ids_for_part_color(
     part_num: str,
     color_external_id: int,
     aliases: tuple[str, ...] = (),
+    api_element_id: str | None = None,
 ) -> tuple[str, ...]:
-    """Resolve Element IDs from elements.csv and persist on the canonical part-color."""
-    computed = element_ids_for_import(part_num, color_external_id, aliases)
+    """Merge API + elements.csv Element IDs and persist on the canonical part-color."""
+    from_csv = element_ids_for_import(part_num, color_external_id, aliases)
+    api_id = (api_element_id or "").strip()
+    merged: list[str] = []
+    seen: set[str] = set()
+    if api_id and api_id not in seen:
+        seen.add(api_id)
+        merged.append(api_id)
+    for element_id in from_csv:
+        if element_id not in seen:
+            seen.add(element_id)
+            merged.append(element_id)
+    computed = tuple(merged)
     if computed:
         set_element_ids_for_part_color(
             session,

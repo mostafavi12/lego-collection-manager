@@ -125,23 +125,21 @@ General rules (details in [database-schema.md](./database-schema.md)):
 ### LEGO Element IDs
 
 LEGO instruction manuals commonly identify a specific part/color combination by
-**Element ID**. Rebrickable set inventory responses provide `part_num` and
-`color_id` separately, so import/sync enriches inventory lines from the local
-`data/elements.csv` file (`element_id,part_num,color_id,design_id`).
+**Element ID**. On import/sync, Element IDs are persisted as **API primary + CSV enrichment**:
+
+1. **Rebrickable inventory `element_id`** on each set-part / minifig-part row (when present).
+2. Optional local **`data/elements.csv`** (`element_id,part_num,color_id,design_id`) for additional IDs and backfill when the API omits them.
 
 Rules:
 
-- `data/elements.csv` is read only during import/sync or migration backfill.
-- Override the import-time path with `ELEMENTS_CSV_PATH` when running from a
-  non-standard checkout or in tests.
-- Matching uses Rebrickable `part_num` plus Rebrickable external `color_id`, with alias and mold-variant fallbacks (`element_ids_for_import`).
-- Multiple Element IDs for one part/color are valid and are stored on the canonical **`part_color_element_ids`** row for that alias class + color.
+- Both sources are merged onto the canonical **`part_color_element_ids`** row for that alias class + color (API ID first, then CSV matches).
+- `data/elements.csv` is read only during import/sync or migration backfill; it is not required when the API returns `element_id`.
+- Override the CSV path with `ELEMENTS_CSV_PATH` when running from a non-standard checkout or in tests.
+- CSV matching uses Rebrickable `part_num` plus Rebrickable external `color_id`, with alias and mold-variant fallbacks (`element_ids_for_import`).
+- Multiple Element IDs for one part/color are valid.
 - Set detail and search read persisted Element IDs from **`part_color_keys`** / **`part_color_element_ids`**; they do not read the CSV at request time.
 - Updating Element IDs during import/sync or a future manual edit updates the canonical colored-part record; all sets with that part + color see the change immediately.
-- When Rebrickable sync runs with part-image download enabled, element image bytes
-  from inventory line CDN URLs are stored in **`element_images`** keyed by Element ID
-  (primary ID on each line). This enables color-specific thumbnails for the same
-  `part_num` in different colors.
+- When part-image download is enabled, CDN bytes are stored in **`element_images`** keyed by primary Element ID when Element IDs exist; otherwise the importer falls back to the global **`parts`** BLOB so thumbnails still appear.
 
 ### LEGO themes
 

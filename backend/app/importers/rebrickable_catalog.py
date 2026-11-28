@@ -283,6 +283,7 @@ def replace_set_part_inventory(
             part_num=part.part_num,
             color_external_id=color.external_id,
             aliases=line.part.aliases,
+            api_element_id=line.element_id,
         )
         lines_written += 1
 
@@ -401,6 +402,7 @@ def replace_minifig_part_inventory(
             part_num=part.part_num,
             color_external_id=color.external_id,
             aliases=line.part.aliases,
+            api_element_id=line.element_id,
         )
         lines_written += 1
 

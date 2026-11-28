@@ -94,6 +94,7 @@ def map_set_part_result(item: dict[str, Any]) -> SetPartLineDTO:
         is_alternate=bool(item.get("is_alternate", False)),
         image_url=image_url,
         inventory_id=int(inventory_id) if inventory_id is not None else None,
+        element_id=_optional_str(item.get("element_id")),
     )
 
 
@@ -132,4 +133,5 @@ def map_minifig_part_result(item: dict[str, Any]) -> MinifigPartLineDTO:
         quantity=int(item["quantity"]),
         is_spare=bool(item.get("is_spare", False)),
         image_url=image_url,
+        element_id=_optional_str(item.get("element_id")),
     )
