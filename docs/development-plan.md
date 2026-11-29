@@ -2,7 +2,7 @@
 
 Ordered phases from an empty repo to a shippable MVP, aligned with the [project rules](../.cursor/rules/project-rules.mdc) and the documents in this folder.
 
-**Status:** Phases **1–19** are delivered. **Phase 20** adds a shared set image gallery (up to 5). Remaining sync polish is listed under Phase 14.
+**Status:** Phases **1–20** are delivered (MVP + post-MVP through set image gallery). Remaining sync polish is listed under Phase 14.
 
 ## Phase 1 — Tooling and skeleton
 
@@ -429,7 +429,7 @@ flowchart LR
     phase6 --> phase7
     phase7 --> phase8
   end
-  subgraph post ["Post-MVP Phases 9-19"]
+  subgraph post ["Post-MVP Phases 9-20"]
     phase9[Phase9_InstanceInventory]
     phase10[Phase10_ImagesInDB]
     phase11A[Phase11A_PartModal]
@@ -442,6 +442,7 @@ flowchart LR
     phase17[Phase17_MissingPartsReport]
     phase18[Phase18_SettingsAppModes]
     phase19[Phase19_ElementIdImages]
+    phase20[Phase20_SetGallery]
     phase9 --> phase10
     phase10 --> phase11A
     phase11A --> phase11B
@@ -453,12 +454,13 @@ flowchart LR
     phase16 --> phase17
     phase17 --> phase18
     phase18 --> phase19
+    phase19 --> phase20
   end
   phase8 --> phase9
   phase4a --> phase12
 ```
 
-**Note:** Phase 12 (CSV fetch) depends on Phase 4A (client) and Phase 9 (`owned_set_inventory_lines`). Phases 11A–11B depend on Phase 10 (part image BLOBs). Phase 10 can proceed after Phase 9 so missing/part uploads target BLOB columns. Phase **13** (**add-rebrickable-draft**) shares the Phase 4A client with Phase **12**; CSV remains best for importing many sets in one shot with full BOM; the wizard prefills metadata + **set-part** inventory only (**minifigs** via CSV/sync). Phase **19** hardens Element ID persistence and CDN image downloads after Phase 18.
+**Note:** Phase 12 (CSV fetch) depends on Phase 4A (client) and Phase 9 (`owned_set_inventory_lines`). Phases 11A–11B depend on Phase 10 (part image BLOBs). Phase 10 can proceed after Phase 9 so missing/part uploads target BLOB columns. Phase **13** (**add-rebrickable-draft**) shares the Phase 4A client with Phase **12**; CSV remains best for importing many sets in one shot with full BOM; the wizard prefills metadata + **set-part** inventory only (**minifigs** via CSV/sync). Phase **19** hardens Element ID persistence and CDN image downloads after Phase 18. Phase **20** adds the shared set gallery (max 5 images) on top of Phase 10 set BLOBs.
 
 ## Related documents
 

@@ -106,7 +106,7 @@ export function SetImageGallery({
                   aria-label={`Enlarge set ${setNum} photo ${image.position + 1}`}
                 >
                   <img
-                    src={src}
+                    src={src ?? undefined}
                     alt={`Set ${setNum} photo ${image.position + 1}`}
                   />
                   {image.source === "rebrickable" && (

@@ -10,7 +10,7 @@ SQLite is the **single source of truth** for catalog and collection data. Schema
 |----------|---------|
 | `DATABASE_URL` | SQLAlchemy URL; MVP default `sqlite:///./data/lego.db` (path relative to backend working directory). |
 
-User-uploaded and sync-downloaded images are stored in SQLite BLOB columns on `parts`, `catalog_sets`, `catalog_minifigs`, and **`element_images`** (color-specific part images keyed by LEGO Element ID; see [data-sources.md](./data-sources.md)); no filesystem upload root is required after Phase 10.
+User-uploaded and sync-downloaded images are stored in SQLite BLOB columns on `parts`, `catalog_minifigs`, **`element_images`**, and **`catalog_set_images`** (set gallery, max 5; `catalog_sets.image_blob` mirrors primary — see [data-sources.md](./data-sources.md)); no filesystem upload root is required after Phase 10 / 20.
 
 Migrations: **Alembic** tracks revisions; application startup fails fast if the DB is not at head (per [development-plan.md](./development-plan.md)).
 
@@ -324,9 +324,9 @@ Catalog inventory lines stay on `catalog_sets` as the **template** (from Rebrick
 
 Creating a copy (CSV, duplicate, manual add) **copies** template lines into per-copy rows. `missing_items` references `owned_set_inventory_line_id` when `quantity_missing` > 0; `quantity_missing` lives on that line.
 
-### Images in SQLite (Phase 10 — implemented)
+### Images in SQLite (Phase 10 / 20 — implemented)
 
-BLOB columns on `parts`, `catalog_sets`, `catalog_minifigs`, and **`element_images`** (see table definitions above). Constraints: JPEG or PNG; max **5_242_880** bytes (5 MB); min size **0** allowed. `missing_items.image_path` removed in migration `e1b4c7d29f50`.
+BLOB columns on `parts`, `catalog_minifigs`, and **`element_images`**, plus the **`catalog_set_images`** gallery (max 5; `catalog_sets.image_blob` mirrors position 0). Constraints: JPEG or PNG; max **5_242_880** bytes (5 MB); min size **0** allowed. `missing_items.image_path` removed in migration `e1b4c7d29f50`. Gallery table added in migration `c3d4e5f6a7b8`.
 
 Serving: `GET /parts/{part_id}/image`, `GET /elements/{element_id}/image`, `GET /catalog-sets/{catalog_set_id}/image`, `GET /catalog-minifigs/{catalog_minifig_id}/image`, and `GET /media/missing/{missing_item_id}` (element or part BLOB via display resolution when missing qty > 0). See [api-design.md](./api-design.md).
 

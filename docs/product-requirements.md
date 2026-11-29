@@ -76,7 +76,7 @@ Everything the app stores on disk is **in your collection**. There is **no** sep
 
 ### 3. SQLite storage
 
-**User outcome:** All collection and catalog data persist in a single local SQLite database file; user-uploaded part and set images persist in the same database (Phase 10 BLOB columns).
+**User outcome:** All collection and catalog data persist in a single local SQLite database file; user-uploaded part and set images persist in the same database (Phase 10 BLOB columns; set gallery in `catalog_set_images`, Phase 20).
 
 **Acceptance criteria:**
 
@@ -120,7 +120,7 @@ Everything the app stores on disk is **in your collection**. There is **no** sep
 - User can **add** a set-part via a modal (**+** control) in **Edit** mode; modal supports optional **part image** upload (Phase 11A).
 - User can **open the part modal** by clicking a set-part row: in **Edit** mode the modal is **Edit part** (update/delete); in **View** and **Investigate** modes the modal is read-only **Part view** (title “Part view”, catalog fields disabled, single **OK** button). **Part view** and **Edit part** (existing lines) show **Element ID** (comma-separated from `element_ids`) as the first identifier field, not part number.
 - Set-parts table shows **Element IDs** per line; user edits aliases in the **Edit part** modal only (Phase 11B).
-- User can **click the set box image** or a **minifigure image** on set detail to view it enlarged (lightbox); click the image again or press **Escape** to close. In **Edit** mode (`canEditImages`), user can upload/replace/delete set and minifigure photos via the catalog image endpoints.
+- User can browse a shared **set image gallery** (up to **5** photos) on set detail: thumbnails open a lightbox (click again or **Escape** to close). Collection list uses the **primary** gallery image. In **Edit** mode (`canEditImages`), user can add/replace/delete set gallery photos and minifigure photos. Sync/CSV refresh the Rebrickable **primary** in place when present; if that primary was deleted, sync inserts it at the front and may drop the last image when already at capacity (Phase **20**).
 
 ### 6. Search by set number and part number
 
@@ -178,13 +178,13 @@ Everything the app stores on disk is **in your collection**. There is **no** sep
 | `name`, `num_parts`, `age`, etc. | **All copies** sharing the same `catalog_set_id`. |
 | `theme` | **All copies** sharing the same theme name when user chooses **All sets with this theme**; **this copy only** (re-link to separate theme row) when user chooses **Only this set**. |
 
-**Provenance:** every field in the table above (and `set_num`) may be filled from **Rebrickable** (or left empty after CSV import) **or** entered/edited by the user on set detail—except **`label`**, which is user-only **per copy**. See [data-sources.md — Catalog metadata (dual source)](./data-sources.md#catalog-metadata-dual-source). Re-running Rebrickable sync refreshes safe source fields (set name, set image, part names/images, part counts, inventory lines, and per-copy part quantities) while preserving theme, year, age, investigated, missing, label, and notes.
+**Provenance:** every field in the table above (and `set_num`) may be filled from **Rebrickable** (or left empty after CSV import) **or** entered/edited by the user on set detail—except **`label`**, which is user-only **per copy**. See [data-sources.md — Catalog metadata (dual source)](./data-sources.md#catalog-metadata-dual-source). Re-running Rebrickable sync refreshes safe source fields (set name, set gallery primary when requested, part names/images, part counts, inventory lines, and per-copy part quantities) while preserving theme, year, age, investigated, missing, label, notes, and non-primary gallery photos (subject to insert/shift when a deleted primary is restored).
 
 Rebrickable may populate age when **`age_range`** appears on the set response (`6+` → store **`6`**). When Rebrickable has no age, the user enters it on the set detail form or uses the Import page’s local metadata update to fill missing ages from `data/age.csv` (`7+` → `7`). Successful sync/import **never clears** existing age solely because `age_range` is missing — only explicit user PATCH clears or changes age. CSV import does **not** rename existing copy labels; duplicate custom labels are allowed.
 
 ## 11. Post-MVP collection semantics (Phases 9–14)
 
-The following extends MVP after Phase 8. See [development-plan.md](./development-plan.md) for delivery order and current **Phase 14** sync scope. **Phases 9–10** and core **11A, 11B, 12,** and **13** are implemented on **`main`**; **Phase 14** now includes bulk sync, current-set scoped sync, and optional image download controls.
+The following extends MVP after Phase 8. See [development-plan.md](./development-plan.md) for delivery order. **Phases 9–20** are implemented on **`main`** (including Phase **14** sync UX, reporting **15–17**, Settings/modes **18**, Element ID/image reliability **19**, and set gallery **20**). Phase **14** remaining polish: conflict policy, subset sync picker, image retry UX.
 
 ### 11.1 Collection invariant (everything is your collection)
 
@@ -195,17 +195,17 @@ The database does not store LEGO sets outside what the user tracks in this app. 
 When importing or enriching from Rebrickable (CSV import in Phase 12, optional prefill in manual add, and existing sync endpoint):
 
 - **Fetch:** set metadata, full set parts inventory, minifigs, and minifig BOMs. **Age** is applied on first import only when Rebrickable exposes `age_range`; afterwards the user controls age on set detail.
-- **CSV import:** after each successful Rebrickable catalog fetch per token, downloads set image BLOBs, minifigure image BLOBs, and part image BLOBs for all inventory lines (including minifig BOM parts). Element IDs come from inventory API `element_id` merged with optional `elements.csv`. Color-specific thumbnails use **`element_images`** when Element IDs exist; otherwise the **`parts`** BLOB fallback is used.
+- **CSV import:** after each successful Rebrickable catalog fetch per token, downloads the set **gallery primary** (official `set_img_url`), minifigure image BLOBs, and part image BLOBs for all inventory lines (including minifig BOM parts). Extra Rebrickable website photos are **not** fetched (no API). Element IDs come from inventory API `element_id` merged with optional `elements.csv`. Color-specific thumbnails use **`element_images`** when Element IDs exist; otherwise the **`parts`** BLOB fallback is used.
 - **Manual prefill (Add set wizard):** does **not** fetch image bytes from Rebrickable CDN URLs (use CSV import or Sync with image options to backfill).
-- **Rebrickable sync:** may optionally download set image BLOBs, minifigure image BLOBs, and part image BLOBs into SQLite when the user selects those options. Part image modes are **none**, **missing parts only**, or **all synced inventory parts**; both part modes include minifig BOM parts. Prefer **`element_images`** keyed by primary Element ID; fall back to the part BLOB when Element IDs are missing.
+- **Rebrickable sync:** may optionally download the set gallery primary, minifigure image BLOBs, and part image BLOBs into SQLite when the user selects those options. Set primary: replace existing `source=rebrickable` row in place, or insert at front and shift user images (drop 5th at capacity). Part image modes are **none**, **missing parts only**, or **all synced inventory parts**; both part modes include minifig BOM parts. Prefer **`element_images`** keyed by primary Element ID; fall back to the part BLOB when Element IDs are missing.
 
-User-uploaded and sync-downloaded images are stored in SQLite (Phase 10). There are no local cache folders.
+User-uploaded and sync-downloaded images are stored in SQLite (Phase 10 / Phase 20 gallery). There are no local cache folders.
 
 ### 11.3 Shared vs per-copy fields
 
 | Data | Scope when user edits |
 |------|------------------------|
-| Set name, theme, year, number of parts, age, **set image** | **All copies** sharing the same `catalog_set_id` / `set_num`. |
+| Set name, theme, year, number of parts, age, **set image gallery** (max 5) | **All copies** sharing the same `catalog_set_id` / `set_num`. |
 | **Minifigure image** | **Shared** per `catalog_minifigs` row (catalog-wide for that minifig identity). |
 | Copy label, investigated, notes | **This copy only**. |
 | `set_num` re-link | **This copy only** (with warning; existing MVP rule). |
@@ -284,8 +284,9 @@ Unchanged additive semantics (one token → one new physical copy). Additionally
 2. **Set detail** — per-copy fields + shared catalog fields + inventory + missing panel; **delete this copy**; no duplicate button.
 3. **Search** — single entry point or dual mode (set vs part) per API design.
 4. **Import** — CSV/text file upload (additive, Phase **12** enriches from Rebrickable); **Import from another database** (offline `.db` merge); **Sync entire collection** with image options (Phase **14**); **Add set** wizard (Phase **13** core); **PartLineModal** on set detail (Phases **11A–11B**).
-5. **Reports** — collection summary (Phase **15**); incomplete sets with missing lines per copy (Phase **16**); missing-parts aggregation with optional set-copy filter, web **Sets** links showing catalog name, and **PDF export** with set numbers only in the Sets column (Phase **17**).
-6. **Settings** — app mode (View / Investigate / Edit) per [§11.10](#1110-settings-and-app-modes-phase-18).
+5. **Set detail gallery** — up to 5 shared set photos (Phase **20**); primary used on the collection list.
+6. **Reports** — collection summary (Phase **15**); incomplete sets with missing lines per copy (Phase **16**); missing-parts aggregation with optional set-copy filter, web **Sets** links showing catalog name, and **PDF export** with set numbers only in the Sets column (Phase **17**).
+7. **Settings** — app mode (View / Investigate / Edit) per [§11.10](#1110-settings-and-app-modes-phase-18).
 
 ## Non-goals (MVP)
 
