@@ -57,6 +57,15 @@ export interface SetCopyDuplicateResponse extends SetCopyListItem {
   duplicated_from_owned_set_id: number;
 }
 
+export type CatalogSetImageSource = "rebrickable" | "user";
+
+export interface CatalogSetImageItem {
+  id: number;
+  position: number;
+  source: CatalogSetImageSource;
+  image_url: string;
+}
+
 export interface CatalogBlock {
   catalog_set_id: number;
   set_num: number;
@@ -65,6 +74,7 @@ export interface CatalogBlock {
   theme_name: string | null;
   theme_shared_catalog_set_count: number;
   image_url: string | null;
+  images?: CatalogSetImageItem[];
   num_parts: number | null;
 }
 

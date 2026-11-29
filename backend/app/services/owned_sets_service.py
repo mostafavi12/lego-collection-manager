@@ -37,6 +37,8 @@ from app.schemas.owned_sets import (
     SetPartLineDetail,
 )
 from app.services.catalog_cleanup import delete_catalog_set_data
+from app.schemas.images import CatalogSetImageItem
+from app.services.catalog_set_images_service import image_item_url
 from app.services.catalog_state import (
     catalog_sync_state,
     load_element_image_urls,
@@ -328,6 +330,7 @@ def get_owned_set_detail(
         .where(OwnedSet.id == owned_set_id)
         .options(
             selectinload(OwnedSet.catalog_set).selectinload(CatalogSet.theme),
+            selectinload(OwnedSet.catalog_set).selectinload(CatalogSet.images),
             selectinload(OwnedSet.missing_items),
         )
     )
@@ -344,6 +347,16 @@ def get_owned_set_detail(
         else 0
     )
     copy_idx = copy_index_for_owned_set(session, owned_set)
+    gallery_images = [
+        CatalogSetImageItem(
+            id=row.id,
+            position=row.position,
+            source=row.source,  # type: ignore[arg-type]
+            image_url=image_item_url(catalog_set.id, row.id),
+        )
+        for row in sorted(catalog_set.images, key=lambda item: item.position)
+        if row.image_blob is not None and row.image_content_type is not None
+    ]
 
     instance_by_set_line: dict[int, OwnedSetInventoryLine] = {}
     instance_by_minifig_line: dict[int, OwnedSetInventoryLine] = {}
@@ -512,6 +525,7 @@ def get_owned_set_detail(
             theme_name=theme_name,
             theme_shared_catalog_set_count=theme_shared_catalog_set_count,
             image_url=resolve_catalog_image_url(catalog_set),
+            images=gallery_images,
             num_parts=catalog_set.num_parts,
         ),
         inventory=InventoryBlock(set_parts=set_parts, minifigs=minifigs),

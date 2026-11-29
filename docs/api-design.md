@@ -365,7 +365,7 @@ All client-facing image fields are **same-origin API paths only** when a JPEG/PN
 
 `aliases` (Phase **11A**): other identifiers for this `part_id` from `part_aliases`, excluding strings equal to `part_num`. Omitted or empty when none. Read-only in detail until Phase **11B** enables editing via `PATCH /parts/{part_id}/aliases`.
 
-**Catalog `image_url`:** `/api/catalog-sets/{catalog_set_id}/image` when a set BLOB exists locally; otherwise **null**.
+**Catalog `image_url`:** `/api/catalog-sets/{catalog_set_id}/image` when a gallery primary exists locally; otherwise **null**. **`catalog.images`:** ordered gallery (max 5).
 
 ### Update set copy (`PATCH`)
 
@@ -481,9 +481,14 @@ If `label` is omitted, server uses `suggested_label` from the preview rules.
 | `GET` | `/parts/{part_id}/image` | Serve part image bytes |
 | `PUT` | `/parts/{part_id}/image` | Upload/replace (multipart `file`; max 5 MB; JPEG/PNG) |
 | `DELETE` | `/parts/{part_id}/image` | Clear part image |
-| `GET` | `/catalog-sets/{catalog_set_id}/image` | Serve set box image |
-| `PUT` | `/catalog-sets/{catalog_set_id}/image` | Upload/replace set image |
-| `DELETE` | `/catalog-sets/{catalog_set_id}/image` | Clear set image |
+| `GET` | `/catalog-sets/{catalog_set_id}/image` | Serve **primary** set gallery image (position 0) |
+| `PUT` | `/catalog-sets/{catalog_set_id}/image` | Upload/replace primary (legacy; marks source `user`) |
+| `DELETE` | `/catalog-sets/{catalog_set_id}/image` | Clear primary gallery image |
+| `GET` | `/catalog-sets/{catalog_set_id}/images` | List gallery `{ items, max_images: 5 }` |
+| `POST` | `/catalog-sets/{catalog_set_id}/images` | Append user image (**201**; **400** at cap) |
+| `GET` | `/catalog-sets/{catalog_set_id}/images/{image_id}` | Serve one gallery image |
+| `PUT` | `/catalog-sets/{catalog_set_id}/images/{image_id}` | Replace one gallery image (Rebrickable → `user`) |
+| `DELETE` | `/catalog-sets/{catalog_set_id}/images/{image_id}` | Delete one gallery image and renumber |
 | `GET` | `/catalog-minifigs/{catalog_minifig_id}/image` | Serve minifigure image |
 | `PUT` | `/catalog-minifigs/{catalog_minifig_id}/image` | Upload/replace minifigure image |
 | `DELETE` | `/catalog-minifigs/{catalog_minifig_id}/image` | Clear minifigure image |
@@ -496,7 +501,7 @@ If `label` is omitted, server uses `suggested_label` from the preview rules.
 
 **`GET`** returns raw bytes with stored `Content-Type`. **`404`** when no BLOB. **`413`** when upload exceeds size limit.
 
-Detail JSON exposes `catalog.catalog_set_id`, line `part_id`, `image_url`, `part_image_url`, `part_image_user_removed`, and `catalog.image_url` as same-origin paths when BLOBs exist.
+Detail JSON exposes `catalog.catalog_set_id`, `catalog.images` (gallery items with `id`, `position`, `source`, `image_url`), line `part_id`, `image_url`, `part_image_url`, `part_image_user_removed`, and `catalog.image_url` (primary) as same-origin paths when BLOBs exist.
 
 ### Media (missing-line convenience)
 

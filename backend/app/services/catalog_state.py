@@ -29,6 +29,10 @@ def catalog_sync_state(catalog_set: CatalogSet) -> str:
 
 
 def resolve_catalog_image_url(catalog_set: CatalogSet) -> str | None:
+    if catalog_set.images:
+        for row in sorted(catalog_set.images, key=lambda item: item.position):
+            if row.image_blob is not None and row.image_content_type is not None:
+                return catalog_set_image_url(catalog_set.id)
     if catalog_set_has_image(catalog_set):
         return catalog_set_image_url(catalog_set.id)
     return None

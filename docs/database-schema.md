@@ -21,7 +21,7 @@ Migrations: **Alembic** tracks revisions; application startup fails fast if the 
 3. **No duplicate catalog primaries:** Upserts keyed by natural keys (`set_number` + `set_variant`, `part_num`, `color_id` from API, etc.).
 4. **Inventory fidelity:** Stickered vs plain and distinct Rebrickable part numbers are preserved on line tables—**no collapsing** of lines in MVP. Rebrickable **spare** and **alternate** rows are read from the API but **not stored** (see [data-sources.md](./data-sources.md)).
 5. **Missing parts** belong to a **set copy** (`owned_sets` row) and reference a **specific per-copy inventory line** (set-level part row or minifig BOM row) for traceability in the UI.
-6. **Images:** At most one JPEG/PNG BLOB per **`element_images.element_id`** (color-specific display), per **`parts`** row (global part fallback), per **`catalog_sets`** row (shared set box image), and per **`catalog_minifigs`** row. **Element IDs** are stored once per colored part on **`part_color_keys`** / **`part_color_element_ids`**, not per inventory line. API responses expose **same-origin** paths only when a BLOB exists; Rebrickable CDN URLs on inventory lines are download sources during sync, not client-facing URLs. **Display resolution** for inventory lines: resolve Element IDs from the colored-part catalog, then first ID with a local element BLOB → `/api/elements/{element_id}/image`; else part BLOB → `/api/parts/{part_id}/image`; else `null`. Missing-line uploads prefer the line’s primary Element ID when element IDs exist, otherwise the part BLOB.
+6. **Images:** At most one JPEG/PNG BLOB per **`element_images.element_id`** (color-specific display), per **`parts`** row (global part fallback), and per **`catalog_minifigs`** row. **Set images:** up to **5** shared gallery rows in **`catalog_set_images`** per `catalog_sets` (Rebrickable primary + user uploads); `catalog_sets.image_blob` mirrors the primary (position 0) for legacy clients. **Element IDs** are stored once per colored part on **`part_color_keys`** / **`part_color_element_ids`**, not per inventory line. API responses expose **same-origin** paths only when a BLOB exists; Rebrickable CDN URLs on inventory lines are download sources during sync, not client-facing URLs. **Display resolution** for inventory lines: resolve Element IDs from the colored-part catalog, then first ID with a local element BLOB → `/api/elements/{element_id}/image`; else part BLOB → `/api/parts/{part_id}/image`; else `null`. Missing-line uploads prefer the line’s primary Element ID when element IDs exist, otherwise the part BLOB.
 
 ## Entity-relationship overview
 
@@ -74,8 +74,8 @@ Each row is one Rebrickable **set identity**: a **base set number** (what users 
 | `year` | INTEGER NULL | |
 | `theme_id` | INTEGER FK → `themes.id` NULL | |
 | `num_parts` | INTEGER NULL | From API if provided. |
-| `image_url` | TEXT NULL | Rebrickable CDN URL when synced. |
-| `image_blob` | BLOB NULL | Set box image (JPEG/PNG). |
+| `image_url` | TEXT NULL | Rebrickable CDN URL when synced (download source for primary gallery image). |
+| `image_blob` | BLOB NULL | **Legacy mirror** of gallery primary (position 0); kept in sync by the gallery service. |
 | `image_content_type` | TEXT NULL | `image/jpeg` or `image/png` when `image_blob` set. |
 | `image_byte_size` | INTEGER NULL | Byte length of `image_blob`. |
 | `source` | TEXT NOT NULL | e.g. `csv_import` (stub) or `rebrickable`. |
@@ -85,6 +85,24 @@ Each row is one Rebrickable **set identity**: a **base set number** (what users 
 **Unique:** `(set_number, set_variant)`.
 
 **CSV import:** may insert **minimal stub** rows (`set_number`, `set_variant`, `source` = `csv_import`, `source_ref` = Rebrickable form `"{set_number}-{set_variant}"`, `fetched_at`, other fields NULL) so `owned_sets` can reference `catalog_set_id` before the first Rebrickable sync; sync then upserts full metadata and inventories.
+
+### `catalog_set_images`
+
+Shared **set gallery** (max **5** images per `catalog_set_id`). Position `0` is the list/detail primary thumbnail. Source `rebrickable` is the official API set image (at most one such row); `user` are uploads. Sync replaces the Rebrickable row in place when present; if missing, inserts at position 0 and shifts user images (dropping the last if at capacity).
+
+| Column | Type | Notes |
+|--------|------|--------|
+| `id` | INTEGER PK | Surrogate key. |
+| `catalog_set_id` | INTEGER FK → `catalog_sets.id` ON DELETE CASCADE | |
+| `position` | INTEGER NOT NULL | `0`–`4`; unique per catalog set. |
+| `source` | TEXT NOT NULL | `rebrickable` or `user`. |
+| `image_blob` | BLOB NOT NULL | JPEG/PNG bytes. |
+| `image_content_type` | TEXT NOT NULL | |
+| `image_byte_size` | INTEGER NOT NULL | |
+| `created_at` | TIMESTAMP NOT NULL | |
+| `updated_at` | TIMESTAMP NOT NULL | |
+
+**Unique:** `(catalog_set_id, position)`.
 
 ### `owned_sets`
 

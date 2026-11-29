@@ -16,6 +16,7 @@ from app.importers.import_progress_callback import check_import_cancelled
 from app.db.models import (
     CatalogMinifig,
     CatalogSet,
+    CatalogSetImage,
     Color,
     ElementImage,
     MinifigPartInventoryLine,
@@ -192,6 +193,13 @@ def _import_new_catalog_set(
     )
     target_session.add(target_catalog)
     target_session.flush()
+    _copy_catalog_set_images(
+        target_session,
+        source_session,
+        source_catalog.id,
+        target_catalog.id,
+        replace=False,
+    )
 
     set_part_line_map = _copy_set_part_inventory(
         target_session,
@@ -297,6 +305,13 @@ def _update_existing_catalog_set(
     target_catalog.source_ref = source_catalog.source_ref
     target_catalog.fetched_at = source_catalog.fetched_at
     target_session.flush()
+    _copy_catalog_set_images(
+        target_session,
+        source_session,
+        source_catalog.id,
+        target_catalog.id,
+        replace=True,
+    )
 
     _copy_set_part_inventory(
         target_session,
@@ -495,6 +510,49 @@ def _upsert_minifig_from_source(
         target_minifig.fetched_at = source_minifig.fetched_at
     target_session.flush()
     return target_minifig
+
+
+def _copy_catalog_set_images(
+    target_session: Session,
+    source_session: Session,
+    source_catalog_id: int,
+    target_catalog_id: int,
+    *,
+    replace: bool,
+) -> None:
+    if replace:
+        target_session.execute(
+            delete(CatalogSetImage).where(
+                CatalogSetImage.catalog_set_id == target_catalog_id
+            )
+        )
+        target_session.flush()
+    elif target_session.scalar(
+        select(CatalogSetImage.id)
+        .where(CatalogSetImage.catalog_set_id == target_catalog_id)
+        .limit(1)
+    ):
+        return
+
+    source_rows = source_session.scalars(
+        select(CatalogSetImage)
+        .where(CatalogSetImage.catalog_set_id == source_catalog_id)
+        .order_by(CatalogSetImage.position)
+    ).all()
+    for source_row in source_rows:
+        target_session.add(
+            CatalogSetImage(
+                catalog_set_id=target_catalog_id,
+                position=source_row.position,
+                source=source_row.source,
+                image_blob=source_row.image_blob,
+                image_content_type=source_row.image_content_type,
+                image_byte_size=source_row.image_byte_size,
+                created_at=source_row.created_at,
+                updated_at=source_row.updated_at,
+            )
+        )
+    target_session.flush()
 
 
 def _copy_part_color_catalog(

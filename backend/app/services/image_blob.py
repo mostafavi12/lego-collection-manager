@@ -37,6 +37,11 @@ def part_has_image(part: Part) -> bool:
 
 
 def catalog_set_has_image(catalog_set: CatalogSet) -> bool:
+    if catalog_set.images:
+        return any(
+            row.image_blob is not None and row.image_content_type is not None
+            for row in catalog_set.images
+        )
     return (
         catalog_set.image_blob is not None
         and catalog_set.image_content_type is not None
@@ -98,8 +103,18 @@ def clear_part_image(session: Session, part_id: int) -> Part:
 
 
 def get_catalog_set_image(session: Session, catalog_set_id: int) -> StoredImage | None:
+    from app.services.catalog_set_images_service import (
+        get_primary_image,
+        stored_from_row,
+    )
+
+    primary = get_primary_image(session, catalog_set_id)
+    if primary is not None:
+        return stored_from_row(primary)
     catalog_set = session.get(CatalogSet, catalog_set_id)
-    if catalog_set is None or not catalog_set_has_image(catalog_set):
+    if catalog_set is None or not (
+        catalog_set.image_blob is not None and catalog_set.image_content_type is not None
+    ):
         return None
     assert catalog_set.image_blob is not None
     assert catalog_set.image_content_type is not None
@@ -116,25 +131,24 @@ def set_catalog_set_image(
     content: bytes,
     content_type: str,
 ) -> CatalogSet:
+    from app.services.catalog_set_images_service import set_legacy_primary_as_user_image
+
+    set_legacy_primary_as_user_image(
+        session, catalog_set_id, content=content, content_type=content_type
+    )
     catalog_set = session.get(CatalogSet, catalog_set_id)
     if catalog_set is None:
         raise ImageBlobError("Catalog set not found", status_code=404)
-    normalized = validate_image_upload(content, content_type)
-    catalog_set.image_blob = content
-    catalog_set.image_content_type = normalized
-    catalog_set.image_byte_size = len(content)
-    session.flush()
     return catalog_set
 
 
 def clear_catalog_set_image(session: Session, catalog_set_id: int) -> CatalogSet:
+    from app.services.catalog_set_images_service import clear_legacy_primary_image
+
+    clear_legacy_primary_image(session, catalog_set_id)
     catalog_set = session.get(CatalogSet, catalog_set_id)
     if catalog_set is None:
         raise ImageBlobError("Catalog set not found", status_code=404)
-    catalog_set.image_blob = None
-    catalog_set.image_content_type = None
-    catalog_set.image_byte_size = None
-    session.flush()
     return catalog_set
 
 

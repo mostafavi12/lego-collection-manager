@@ -77,6 +77,51 @@ class CatalogSet(Base):
     set_minifig_inventory_lines: Mapped[list[SetMinifigInventoryLine]] = relationship(
         back_populates="catalog_set"
     )
+    images: Mapped[list[CatalogSetImage]] = relationship(
+        back_populates="catalog_set",
+        cascade="all, delete-orphan",
+        order_by="CatalogSetImage.position",
+    )
+
+
+class CatalogSetImage(Base):
+    """Shared set gallery image (max 5 per catalog set). Position 0 is display primary."""
+
+    __tablename__ = "catalog_set_images"
+    __table_args__ = (
+        UniqueConstraint(
+            "catalog_set_id",
+            "position",
+            name="uq_catalog_set_images_catalog_position",
+        ),
+        CheckConstraint(
+            "position >= 0 AND position < 5",
+            name="ck_catalog_set_images_position",
+        ),
+        CheckConstraint(
+            "source IN ('rebrickable', 'user')",
+            name="ck_catalog_set_images_source",
+        ),
+        Index("ix_catalog_set_images_catalog_set_id", "catalog_set_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    catalog_set_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("catalog_sets.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    image_blob: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    image_content_type: Mapped[str] = mapped_column(Text, nullable=False)
+    image_byte_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+    catalog_set: Mapped[CatalogSet] = relationship(back_populates="images")
 
 
 class OwnedSet(Base):

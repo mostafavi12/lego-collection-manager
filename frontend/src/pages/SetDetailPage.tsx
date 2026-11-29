@@ -450,6 +450,7 @@ export function SetDetailPage() {
         <CatalogSetImageEditor
           catalogSetId={catalog.catalog_set_id}
           imageUrl={catalog.image_url}
+          images={catalog.images ?? []}
           setNum={catalog.set_num}
           disabled={!canEditImages}
           onUpdated={() => void load()}

@@ -68,6 +68,7 @@ Still **no live Rebrickable** in CI.
 | **13** | implemented | Backend: `test_manual_add_api.py`, `test_manual_add_rebrickable_draft.py`. Frontend: `AddSetPage.test.tsx` — new-catalog flow, optional **`parts`** in **`POST`**, mocked **`add-rebrickable-draft`** prefill, existing-set **Cancel/Continue** warning before copy form. |
 | **14** | implemented | `POST /imports/rebrickable/sync`; Import-page **Sync entire collection**; set-detail current-set sync with `owned_set_ids`; image option request mapping; background jobs with progress/cancel and `failedSets.csv`. Remaining polish (conflict policy, subset picker, image retry UX) — see [development-plan.md](./development-plan.md). |
 | **19** | implemented | API `element_id` → `part_color_element_ids` (merge with CSV); part-BLOB fallback when Element IDs missing; CDN downloader `User-Agent`/`Referer` headers (`test_rebrickable_mappers.py`, `test_part_color_catalog_service.py`, `test_rebrickable_sync_service.py`, `test_image_download_throttle.py`). |
+| **20** | implemented | `catalog_set_images` gallery (max 5); Rebrickable upsert/shift; gallery CRUD APIs; detail `catalog.images`; Vitest `SetImageGallery.test.tsx`. |
 | **18** | implemented | Frontend: `appMode/capabilities.test.ts`, `SettingsPage.test.tsx`; mode gating on set detail (incl. read-only Part view), collection list, import, add set (`AddSetPage.test.tsx`). UI-only; `ensureEditAccess` stub for future Edit password. |
 
 ### Search

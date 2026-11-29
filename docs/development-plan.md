@@ -2,7 +2,7 @@
 
 Ordered phases from an empty repo to a shippable MVP, aligned with the [project rules](../.cursor/rules/project-rules.mdc) and the documents in this folder.
 
-**Status:** Phases **1–18** are delivered (MVP + post-MVP through Settings/app modes). Next work is **Phase 19** (Rebrickable Element ID + image download reliability) and remaining sync polish listed under Phase 14.
+**Status:** Phases **1–19** are delivered. **Phase 20** adds a shared set image gallery (up to 5). Remaining sync polish is listed under Phase 14.
 
 ## Phase 1 — Tooling and skeleton
 
@@ -318,6 +318,22 @@ See [api-design.md](./api-design.md) for sync contract. Phase **12** (CSV fetch)
 - Import/sync stores Element IDs when the API returns them even without `elements.csv`.
 - Part thumbnails appear via part BLOB when Element IDs are absent.
 - CDN download client includes the hardened headers; failures still appear in `image_downloads_failed`.
+
+## Phase 20 — Set image gallery (up to 5) — **complete**
+
+**Goal:** Each catalog set shares a gallery of up to 5 images; Rebrickable supplies the primary; users may add more up to the cap.
+
+**Deliverables**
+
+- Table `catalog_set_images` + migration from `catalog_sets.image_blob`.
+- Sync/CSV: upsert Rebrickable primary in place, or insert at front + shift (drop 5th) when primary was deleted.
+- APIs: list/upload/replace/delete gallery images; legacy `/catalog-sets/{id}/image` serves/updates primary.
+- Set detail gallery UI (thumbnails + enlarge); Edit mode for mutations; list thumbnail uses primary.
+
+**Exit criteria**
+
+- Max 5 images; Rebrickable primary preserved across sync when present; user images retained.
+- Detail shows gallery; View/Investigate read-only.
 
 ## Phase 15 — Reporting summary — **complete**
 
