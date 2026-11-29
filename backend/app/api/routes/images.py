@@ -6,7 +6,22 @@ from sqlalchemy.orm import Session
 
 from app.config.image_settings import get_max_image_bytes
 from app.db.deps import get_db
-from app.schemas.images import ImageDeleteResponse, ImageUploadResponse
+from app.schemas.images import (
+    CatalogSetImageItem,
+    CatalogSetImagesResponse,
+    ImageDeleteResponse,
+    ImageUploadResponse,
+)
+from app.services.catalog_set_images_service import (
+    MAX_CATALOG_SET_IMAGES,
+    add_user_catalog_set_image,
+    delete_catalog_set_gallery_image,
+    get_catalog_set_image_row,
+    image_item_url,
+    list_catalog_set_images,
+    replace_catalog_set_image,
+    stored_from_row,
+)
 from app.services.image_blob import (
     ImageBlobError,
     clear_element_image,
@@ -114,6 +129,119 @@ def delete_catalog_set_image_route(
 ) -> ImageDeleteResponse:
     try:
         clear_catalog_set_image(db, catalog_set_id)
+    except ImageBlobError as exc:
+        _raise_image_error(exc)
+    return ImageDeleteResponse(image_url=None)
+
+
+@router.get(
+    "/catalog-sets/{catalog_set_id}/images",
+    response_model=CatalogSetImagesResponse,
+)
+def list_catalog_set_images_route(
+    catalog_set_id: int,
+    db: Session = Depends(get_db, scope="function"),
+) -> CatalogSetImagesResponse:
+    from app.db.models import CatalogSet
+
+    if db.get(CatalogSet, catalog_set_id) is None:
+        raise HTTPException(status_code=404, detail="Catalog set not found")
+    items = [
+        CatalogSetImageItem(
+            id=row.id,
+            position=row.position,
+            source=row.source,  # type: ignore[arg-type]
+            image_url=image_item_url(catalog_set_id, row.id),
+        )
+        for row in list_catalog_set_images(db, catalog_set_id)
+    ]
+    return CatalogSetImagesResponse(items=items, max_images=MAX_CATALOG_SET_IMAGES)
+
+
+@router.post(
+    "/catalog-sets/{catalog_set_id}/images",
+    response_model=CatalogSetImageItem,
+    status_code=201,
+)
+async def post_catalog_set_image_route(
+    catalog_set_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db, scope="function"),
+) -> CatalogSetImageItem:
+    raw = await file.read()
+    if len(raw) > get_max_image_bytes():
+        raise HTTPException(status_code=413, detail="Image file too large")
+    try:
+        row = add_user_catalog_set_image(
+            db,
+            catalog_set_id,
+            content=raw,
+            content_type=file.content_type or "",
+        )
+    except ImageBlobError as exc:
+        _raise_image_error(exc)
+    return CatalogSetImageItem(
+        id=row.id,
+        position=row.position,
+        source=row.source,  # type: ignore[arg-type]
+        image_url=image_item_url(catalog_set_id, row.id),
+    )
+
+
+@router.get("/catalog-sets/{catalog_set_id}/images/{image_id}")
+def get_catalog_set_gallery_image_route(
+    catalog_set_id: int,
+    image_id: int,
+    db: Session = Depends(get_db, scope="function"),
+) -> Response:
+    row = get_catalog_set_image_row(db, catalog_set_id, image_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Image not found")
+    return _image_response(stored_from_row(row))
+
+
+@router.put(
+    "/catalog-sets/{catalog_set_id}/images/{image_id}",
+    response_model=CatalogSetImageItem,
+)
+async def put_catalog_set_gallery_image_route(
+    catalog_set_id: int,
+    image_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db, scope="function"),
+) -> CatalogSetImageItem:
+    raw = await file.read()
+    if len(raw) > get_max_image_bytes():
+        raise HTTPException(status_code=413, detail="Image file too large")
+    try:
+        row = replace_catalog_set_image(
+            db,
+            catalog_set_id,
+            image_id,
+            content=raw,
+            content_type=file.content_type or "",
+        )
+    except ImageBlobError as exc:
+        _raise_image_error(exc)
+    return CatalogSetImageItem(
+        id=row.id,
+        position=row.position,
+        source=row.source,  # type: ignore[arg-type]
+        image_url=image_item_url(catalog_set_id, row.id),
+    )
+
+
+@router.delete(
+    "/catalog-sets/{catalog_set_id}/images/{image_id}",
+    response_model=ImageDeleteResponse,
+)
+def delete_catalog_set_gallery_image_route(
+    catalog_set_id: int,
+    image_id: int,
+    db: Session = Depends(get_db, scope="function"),
+) -> ImageDeleteResponse:
+    try:
+        delete_catalog_set_gallery_image(db, catalog_set_id, image_id)
     except ImageBlobError as exc:
         _raise_image_error(exc)
     return ImageDeleteResponse(image_url=None)

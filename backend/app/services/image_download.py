@@ -25,14 +25,16 @@ from app.db.models import (
     Part,
     SetPartInventoryLine,
 )
+from app.services.catalog_set_images_service import (
+    get_rebrickable_primary,
+    upsert_rebrickable_primary_image,
+)
 from app.services.image_blob import (
     ImageBlobError,
     catalog_minifig_has_image,
-    catalog_set_has_image,
     element_has_image,
     part_has_image,
     set_catalog_minifig_image,
-    set_catalog_set_image,
     set_element_image,
     set_part_image,
 )
@@ -165,13 +167,14 @@ def download_catalog_set_image(
     *,
     replace_existing: bool = False,
 ) -> bool:
-    if not catalog_set.image_url or (
-        catalog_set_has_image(catalog_set) and not replace_existing
-    ):
+    if not catalog_set.image_url:
+        return False
+    existing_primary = get_rebrickable_primary(session, catalog_set.id)
+    if existing_primary is not None and not replace_existing:
         return False
     image = downloader.download(catalog_set.image_url)
     try:
-        set_catalog_set_image(
+        upsert_rebrickable_primary_image(
             session,
             catalog_set.id,
             content=image.content,

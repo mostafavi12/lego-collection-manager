@@ -1,12 +1,10 @@
-import {
-  deleteCatalogSetImage,
-  uploadCatalogSetImage,
-} from "../api/client";
-import { ImageBlobEditor } from "./ImageBlobEditor";
+import type { CatalogSetImageItem } from "../api/types";
+import { SetImageGallery } from "./SetImageGallery";
 
 interface CatalogSetImageEditorProps {
   catalogSetId: number;
   imageUrl: string | null;
+  images?: CatalogSetImageItem[];
   setNum: string | number;
   onUpdated: () => void;
   disabled?: boolean;
@@ -14,22 +12,18 @@ interface CatalogSetImageEditorProps {
 
 export function CatalogSetImageEditor({
   catalogSetId,
-  imageUrl,
+  images = [],
   setNum,
   onUpdated,
   disabled = false,
 }: CatalogSetImageEditorProps) {
   return (
-    <ImageBlobEditor
-      className="catalog-set-image-editor"
-      imageUrl={imageUrl}
-      alt={`Set ${setNum}`}
-      uploadLabel="Set photo"
-      enlargeOnClick
-      disabled={disabled}
-      onUpload={(file) => uploadCatalogSetImage(catalogSetId, file)}
-      onDelete={() => deleteCatalogSetImage(catalogSetId)}
+    <SetImageGallery
+      catalogSetId={catalogSetId}
+      setNum={setNum}
+      images={images}
       onUpdated={onUpdated}
+      disabled={disabled}
     />
   );
 }

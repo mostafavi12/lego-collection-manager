@@ -184,7 +184,7 @@ Except for the per-copy **`label`** (user-only), set-level metadata may come fro
 
 **User-only instance fields** (not populated from Rebrickable): `label`, `notes`, `investigated`.
 
-**Re-sync behavior:** each successful Rebrickable sync updates the fields that are safe to refresh from the source: set name, set image URL/BLOB when requested, number of parts, part names/images, catalog inventory lines, and per-copy part quantities. Sync preserves theme, year, age, investigated, missing quantities/items, labels, and notes.
+**Re-sync behavior:** each successful Rebrickable sync updates the fields that are safe to refresh from the source: set name, set gallery **primary** (when set-image download is requested), number of parts, part names/images, catalog inventory lines, and per-copy part quantities. Sync preserves theme, year, age, investigated, missing quantities/items, labels, notes, and non-primary gallery images (unless a deleted primary is re-inserted and shifts/drops the last slot at capacity).
 
 **Local metadata update:** the Import page includes a no-network maintenance action
 that fills only missing fields. `data/age.csv` supplies `owned_sets.age` for
@@ -201,12 +201,13 @@ User photos are stored as **BLOBs in SQLite**, not on disk:
 |---------|-------|--------|
 | Element image | `element_images` (`image_blob`, …) | **Per Element ID** — color-specific display for inventory lines; populated by sync (part-image download modes) and missing-part upload when element IDs exist. |
 | Part image | `parts` (`image_blob`, `image_content_type`, `image_byte_size`) | **Global fallback** — one image per part; used when no element BLOB exists; target of **PartLineModal** part-photo uploads. |
-| Set box image | `catalog_sets` (same BLOB columns) | **Shared** across all owned instances of that set. |
+| Set gallery | `catalog_set_images` (max **5** per catalog set) | **Shared** across all copies of that `set_num`. Position 0 is primary (list thumbnail). At most one `source=rebrickable` row (official API `set_img_url`); remaining slots are `user` uploads. `catalog_sets.image_blob` mirrors the primary for legacy routes. |
 | Minifigure image | `catalog_minifigs` (same BLOB columns) | **Shared** per minifig design. |
 
 Rules:
 
 - Accepted formats: **JPEG** and **PNG**; max **5 MB** per [api-design.md](./api-design.md); min size **0** allowed.
+- CSV import / sync with set images enabled upserts the Rebrickable **primary** gallery row (replace in place, or insert at front + shift if missing). Extra photos on the Rebrickable website are **not** downloaded (no API).
 - Missing-part upload (`PUT .../missing/{id}/image`) writes **`element_images`** when the line has persisted Element IDs, otherwise the **`parts`** BLOB.
 - `GET /media/missing/{missing_item_id}` serves the resolved line image (element first, else part) when missing quantity > 0.
 - Rebrickable CDN URLs on inventory lines are **never** returned to clients; they are download sources during sync only.

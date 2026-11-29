@@ -1,6 +1,6 @@
 # LEGO Collection Manager
 
-Local-first LEGO collection manager. MVP and post-MVP through Settings/app modes (Phases **1–18**) are complete; next focus is **Phase 19** (Element ID + image download reliability). This repository contains a **FastAPI** backend, a **React + Vite** frontend, and product documentation under `docs/`.
+Local-first LEGO collection manager. Phases **1–20** are complete (including Element ID/image reliability and a shared set image gallery of up to 5 photos). This repository contains a **FastAPI** backend, a **React + Vite** frontend, and product documentation under `docs/`.
 
 ## Prerequisites
 

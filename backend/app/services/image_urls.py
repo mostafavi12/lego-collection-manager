@@ -6,7 +6,12 @@ def part_image_url(part_id: int) -> str:
 
 
 def catalog_set_image_url(catalog_set_id: int) -> str:
+    """Primary (first) set gallery image — used by list/search thumbnails."""
     return f"/api/catalog-sets/{catalog_set_id}/image"
+
+
+def catalog_set_gallery_image_url(catalog_set_id: int, image_id: int) -> str:
+    return f"/api/catalog-sets/{catalog_set_id}/images/{image_id}"
 
 
 def catalog_minifig_image_url(catalog_minifig_id: int) -> str:

@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.images import CatalogSetImageItem
+
 CatalogThemeScope = Literal["all", "this_set"]
 
 
@@ -75,6 +77,7 @@ class CatalogBlock(BaseModel):
     theme_name: str | None
     theme_shared_catalog_set_count: int = 0
     image_url: str | None
+    images: list[CatalogSetImageItem] = Field(default_factory=list)
     num_parts: int | None
 
 

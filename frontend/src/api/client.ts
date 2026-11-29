@@ -1,6 +1,7 @@
 import type {
   AddSetPartLineBody,
   AddSetPreviewResponse,
+  CatalogSetImageItem,
   CsvImportResponse,
   DatabaseImportMode,
   DatabaseImportResponse,
@@ -409,6 +410,40 @@ export function deleteCatalogSetImage(
   catalogSetId: number,
 ): Promise<ImageDeleteResponse> {
   return request(`/catalog-sets/${catalogSetId}/image`, { method: "DELETE" });
+}
+
+export function uploadCatalogSetGalleryImage(
+  catalogSetId: number,
+  file: File,
+): Promise<CatalogSetImageItem> {
+  const form = new FormData();
+  form.append("file", file);
+  return request(`/catalog-sets/${catalogSetId}/images`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+export function replaceCatalogSetGalleryImage(
+  catalogSetId: number,
+  imageId: number,
+  file: File,
+): Promise<CatalogSetImageItem> {
+  const form = new FormData();
+  form.append("file", file);
+  return request(`/catalog-sets/${catalogSetId}/images/${imageId}`, {
+    method: "PUT",
+    body: form,
+  });
+}
+
+export function deleteCatalogSetGalleryImage(
+  catalogSetId: number,
+  imageId: number,
+): Promise<ImageDeleteResponse> {
+  return request(`/catalog-sets/${catalogSetId}/images/${imageId}`, {
+    method: "DELETE",
+  });
 }
 
 export function uploadCatalogMinifigImage(
